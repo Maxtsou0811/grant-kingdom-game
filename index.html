@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="UTF-8">
+        <title>
+            格蘭特王國
+        </title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+
+        <h1>格蘭特</h1>
+            <div id="game-container"style="position: relative; display: inline-block;">
+                <canvas id="game" width="1500" height="750">  <!-- link to canvas-->  
+                </canvas>  
+                <div id="start-menu">
+                    <h2><p style="color: white;">請輸入您的名字：</p></h2>
+                    <input type="text" id="player-name" placeholder="名號..." maxlength="10"><!--less than 10 word-->
+                    <div class="choice-container" style="margin-top: 20px;">
+                        <button class="btn-light" onclick="chooseClass('光君主')">擁抱光明 (金)</button>
+                        <button class="btn-shadow" onclick="chooseClass('影君主')">暗中守望 (黑)</button>
+                    </div>
+
+                </div>
+            </div>  
+            <p><h2>方向鍵移動角色</h2>
+            </p><script src="grant.js"></script>
+            <script src="kingdom.js"></script>
+            <script src="battle.js"></script>
+            
+            
+    </body>
+</html>
