@@ -1102,11 +1102,7 @@ function gameLoop()//update everytime
     
     requestAnimationFrame(gameLoop);
 
-    if (typeof showSaveTip !== "undefined" && showSaveTip) {
-        ctx.fillStyle = "rgba(0, 255, 0, 0.8)"; // 亮綠色
-        ctx.font = "bold 20px sans-serif";
-        ctx.fillText("💾 系統：進度已儲存...", 20, canvas.height - 20);
-    }
+    
 }
 gameLoop();
 
