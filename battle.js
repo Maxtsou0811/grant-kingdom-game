@@ -173,6 +173,7 @@ function endbattle(playerwon)
         player.maxHp += 10; 
         
         alert(`戰鬥勝利！獲得 ${rewardGold} 金幣，等級提升為 ${player.lv}`);
+        saveGame();
     }
     drawBackground();
     drawPlayer();

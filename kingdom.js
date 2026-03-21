@@ -7,6 +7,20 @@ let blockmove = true;
 let showstore=false;
 let Storytelling=true;
 let currentStoryIndex=0;
+let beachItems = []; // 儲存沙灘上的垃圾 (木頭、瓶子)
+let missionActive = false;
+let littleCrab={ x: 0, y: 0, speed: 0, active: false };
+let momCrab = { x: 0, y: 0, active: false };
+let quizActive = false;
+let currentQuestion = null;
+
+const quizPool = [
+    { q: "格蘭特王國由幾顆星球組成？", options: ["1. 七顆", "2. 八顆", "3. 九顆"], a: 3 },
+    { q: "哪位君主引領著王國走向和平？", options: ["1. 光與影", "2. 火與水", "3. 風與雷"], a: 1 },
+    { q: "王國一顆星球有多少人民？", options: ["1. 10M", "2. 1M", "3. 5M"], a: 1 },
+    { q: "王國律法中最重要的原則", options: ["1. 忠誠", "2. 公平", "3. 勇氣"], a: 2 },
+    { q: "王國律法中，勇氣的象徵是什麼？", options: ["1. 光羽花", "2. 老虎", "3. 弓箭"], a: 3 }
+];
 const storyLines = 
 [
     "歷經無數災厄之後，格蘭特王國終於迎來短暫的和平。",
@@ -22,6 +36,14 @@ const monsterList=
     {type: "雙牙龍", size: 50, lvGain: 3, goldMin: 101, goldMax: 150}
 
 ]
+
+const hallNPCs=[
+    { name: "木精靈", icon: "🌲", msg: "沙灘上堆滿了空瓶...你能幫我清理嗎？", type: "beach" },
+    { name: "小透", icon: "🦀", msg: "嘿！看到那隻努力的小螃蟹了嗎？牠需要加油！", type: "beach" },
+    { name: "典律官", icon: "⚖️", msg: "智慧才是指引。準備好回答王國律法了嗎？", type: "quiz" },
+];
+let showHall = false;       // 是否顯示議廳內部
+let currentNPC = null;      // 當前抽到的 NPC
 spawnMonsters();
 
 initforest();
@@ -100,9 +122,7 @@ function updatePlayer()
     if(keys["ArrowRight"])player.x+=player.speed;
 
 
-    if(player.y<0)player.y=0;//if player to low and out of screen go to bottom
-    if(player.y+player.size>canvas.height)
-        player.y=canvas.height-player.size;
+    
 
 
     if(player.x+player.size>canvas.width)//player go to right and out of screen go to forest
@@ -117,6 +137,30 @@ function updatePlayer()
         player.x = canvas.width - player.size - 5;
         scene="王都"
     }
+
+    // A. 從王都進入沙灘 (往下走)
+    if (scene === "王都" && player.y + player.size > canvas.height) 
+    {
+        scene = "沙灘";
+        player.y = 10; // 讓玩家出現在沙灘的地圖頂部
+        if(!missionActive&&beachItems.length === 0) // 如果垃圾被撿光了就重新生成
+        {
+            initBeachItems("🐚");
+        }
+    }
+
+    // B. 從沙灘回到王都 (往上走)
+    else if (scene === "沙灘" && player.y < 0) 
+    {
+    scene = "王都";
+    player.y = canvas.height - player.size - 10; // 讓玩家回到王都的地圖底部
+    }
+    else 
+    {
+        if(player.y < 0) player.y = 0; // 擋住上方
+        if(player.y + player.size > canvas.height) player.y = canvas.height - player.size; // 擋住下方
+    }
+
 }
 
 
@@ -200,7 +244,11 @@ function drawBackground()
         if (atWeaponShop && !showstore) {
             drawInteractionTip(player.x, player.y, "按 B 進入商店", "pink");
         }
-
+        //星穹
+        const atStarryHall = player.x > 150 && player.x < 350 && player.y > 500 && player.y < 700;
+        if (atStarryHall && scene === "王都" && !showHall) {
+            drawInteractionTip(player.x, player.y, "按 B 進入議廳", "#90ee90");
+        }
 
     }
 
@@ -225,7 +273,43 @@ function drawInteractionTip(px, py, text, textColor) {
 }
 
 
+//hall
 
+function drawHall()
+{
+    ctx.fillStyle = "rgba(10, 10, 30, 0.95)"; 
+    ctx.fillRect(250, 150, canvas.width - 500, canvas.height - 300);
+    ctx.strokeStyle = "#4169e1";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(250, 150, canvas.width - 500, canvas.height - 300);
+    // 2. 標題
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("── ✨ 星穹議廳 ✨ ──", canvas.width / 2, 210);
+    // 3. NPC 形象與名字
+    ctx.font = "70px sans-serif";
+    ctx.fillText(currentNPC.icon, canvas.width / 2, 300);
+    
+    ctx.fillStyle = "#00ffff";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(currentNPC.name, canvas.width / 2, 340);
+
+    // 4. 對話台詞
+    ctx.fillStyle = "white";
+    ctx.font = "18px sans-serif";
+    // 簡單處理長文字換行
+    ctx.fillText(currentNPC.msg, canvas.width / 2, 385);
+
+    // 5. 按鈕提示
+    ctx.font = "16px sans-serif";
+    ctx.fillStyle = "#4caf50";
+    ctx.fillText("按 [Y] 接受任務", canvas.width / 2 - 100, 430);
+    ctx.fillStyle = "#ff4d4d";
+    ctx.fillText("按 [N] 下次再說", canvas.width / 2 + 100, 430);
+
+    ctx.textAlign = "start"; // 恢復畫筆預設
+}
 
 //Store
 function drawStore()
@@ -340,6 +424,72 @@ window.addEventListener("keydown",(e)=>
         blockmove = false; // 恢復移動
         storeType="";
     }
+    if(e.key==="b")
+    {
+        const atStarryHall = player.x > 150 && player.x < 350 && player.y > 500 && player.y < 700;
+        if (atStarryHall && scene === "王都" && !showHall) {
+            // 進入時隨機挑選 NPC
+            currentNPC = hallNPCs[Math.floor(Math.random() * hallNPCs.length)];
+            showHall = true;
+            blockmove = true; 
+            Object.keys(keys).forEach(key => keys[key] = false); // 停止移動
+        }
+    }
+    if(showHall)
+    {
+        if (e.key.toLowerCase() === "y") 
+        {
+            if(currentNPC.name === "木精靈")
+            {
+                missionActive = "clean_beach"
+                initBeachItems("🍾"); // 只生瓶子
+            } 
+
+            else if(currentNPC.name==="小透")
+            {
+                missionActive = "cheer_crab";
+                littleCrab = { x: 100, y: canvas.height * 0.85, speed: 0, active: true };
+                momCrab = { x: canvas.width - 150, y: canvas.height * 0.82, active: true };
+                beachItems = []; // 清空瓶子，專心陪螃蟹
+            }
+            else if(currentNPC.name === "典律官") 
+            {
+                alert("⚖️ 典律官：『很好，智慧是君主的基石。接受試煉吧！』");
+            quizActive = true;
+            currentQuestion = quizPool[Math.floor(Math.random() * quizPool.length)];
+            showHall = false;
+            blockmove = true;
+            }
+
+            alert(`已接受 ${currentNPC.name} 的任務！`);
+            // 這裡未來可以加入 scene = "沙灘" 或啟動任務標記
+            showHall = false;
+            blockmove = false;
+        }
+        if (e.key.toLowerCase() === "n") 
+            {
+            showHall = false;
+            blockmove = false;
+        }
+    } 
+
+    if (quizActive) {
+        if (e.key === "1" || e.key === "2" || e.key === "3") {
+            let playerChoice = parseInt(e.key);
+            if (playerChoice === currentQuestion.a) {
+                let m=("典律官：『正確！智慧引領你走向光榮。』\n獲得 50 金幣，等級提升 1 LV！");
+                finishBeachMission(m)                
+            } else {
+                alert(`典律官：『哎呀... 你的智慧大概跟沙灘上的空瓶差不多！正確答案是 ${currentQuestion.a}。』\n沒收 10 金幣作為律法教育費。`);
+                player.gold = Math.max(0, player.gold - 10);
+            }
+            quizActive = false;
+            blockmove = false;
+            currentQuestion = null;
+        }
+        return; // 防止回答問題時觸發其他按鍵
+    }
+    
 });
 
 canvas.addEventListener("click",(e)=>
@@ -362,6 +512,7 @@ canvas.addEventListener("click",(e)=>
                 player.gold -= 30;
                 player.inventory.potion += 1;
                 alert("購買成功！獲得 1 瓶治療藥水。");
+                saveGame();
             } else 
             {
             alert("❌金幣不足！你需要 30 金幣。");
@@ -374,6 +525,7 @@ canvas.addEventListener("click",(e)=>
                 player.gold-=100;
                 player.inventory.sword += 1;
                 alert("⚔️ 購買成功！獲得 1 把【血岩古刃】。");
+                saveGame();
             }
             else
             {
@@ -521,6 +673,291 @@ function checkMonsterCollision()
 }
 
 
+//------------beach----------------
+function drawBeach()
+{
+    ctx.fillStyle = "#87CEEB";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);//sky
+
+    ctx.fillStyle = "#1E90FF";
+    ctx.fillRect(0, canvas.height * 0.3, canvas.width, canvas.height * 0.3); //深水
+
+    ctx.fillStyle = "#40E0D0";
+    ctx.fillRect(0, canvas.height * 0.55, canvas.width, canvas.height * 0.3);//seal
+
+    ctx.fillStyle = "#F0E68C";
+    ctx.fillRect(0, canvas.height * 0.7, canvas.width, canvas.height * 0.4);//beach
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    // 隨機抖動模擬浪花
+    for (let i = 0; i < canvas.width; i += 20) {
+        ctx.lineTo(i, canvas.height * 0.7 + Math.sin(Date.now() * 0.002 + i * 0.1) * 5);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = "#555";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText("🌊 格蘭特海岸", 20, 40);
+
+}
+
+
+function drawBeachDecorations()
+ {
+    //draw pelmtree
+    drawPalmTree(200, canvas.height * 0.7);
+    drawPalmTree(canvas.width - 250, canvas.height * 0.75);
+    //draw unbralla
+    // 2. 繪製陽傘
+    drawUmbrella(500, canvas.height * 0.8, "#ff4d4d"); 
+    drawUmbrella(900, canvas.height * 0.85, "#4da6ff");
+    if (missionActive)
+    {
+        ctx.font = "24px sans-serif";
+        beachItems.forEach(item => {
+            if (!item.collected) 
+                {
+                    ctx.fillText(item.type, item.x, item.y);
+                }
+            });
+    }
+    
+
+    // 畫一些簡單的貝殼裝飾
+    ctx.fillStyle = "#FFF5E1";
+    ctx.beginPath();
+    ctx.arc(300, 720, 5, 0, Math.PI * 2);
+    ctx.arc(600, 750, 7, 0, Math.PI * 2);
+    ctx.arc(900, 710, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 加個小提示，讓玩家知道這裡是海岸
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("🐚 這裡似乎有些貝殼...", 315, 725);
+
+    //bottle
+    if (missionActive === "clean_beach") {
+        ctx.font = "24px sans-serif";
+        beachItems.forEach(item => {
+            if (!item.collected) ctx.fillText(item.type, item.x, item.y);
+        });
+    }
+
+
+
+
+    // crabs
+   
+    if (missionActive === "cheer_crab" && littleCrab.active) {
+        ctx.font = "40px sans-serif";
+        ctx.fillText("🦀", littleCrab.x, littleCrab.y);
+        ctx.font = "60px sans-serif";
+        ctx.fillText("🦀", momCrab.x, momCrab.y); 
+        // 提示文字
+        if (littleCrab.speed < 0.2) {
+            ctx.fillStyle = "black";
+            ctx.font = "bold 16px sans-serif";
+            ctx.fillText("按住 [空白鍵] 為牠加油！", littleCrab.x - 40, littleCrab.y - 40);
+        }
+    }
+    if (!missionActive) 
+    {
+        ctx.font = "20px sans-serif";
+        beachItems.forEach(item => 
+        {
+            if (item.type === "🐚") ctx.fillText(item.type, item.x, item.y);
+        });
+    }
+ }
+
+
+//questions
+function drawQuiz()
+{
+    if (!quizActive || !currentQuestion) return;
+    //background
+    ctx.fillStyle = "rgba(0, 0, 40, 0.95)";
+    ctx.strokeStyle = "#ffd700";
+    ctx.lineWidth = 4;
+    ctx.fillRect(300, 200, canvas.width - 600, 300);
+    ctx.strokeRect(300, 200, canvas.width - 600, 300);
+
+    //questions
+    ctx.fillStyle = "#00ffff";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("⚖️ 典律官的智慧試煉", canvas.width / 2, 250);
+
+    ctx.fillStyle = "white";
+    ctx.font = "20px sans-serif";
+    ctx.fillText(currentQuestion.q, canvas.width / 2, 300);
+
+    //answer
+    ctx.font = "18px sans-serif";
+    currentQuestion.options.forEach((opt, i) => {
+        ctx.fillText(opt, canvas.width / 2, 350 + i * 35);
+    });
+
+    ctx.fillStyle = "#888";
+    ctx.font = "14px sans-serif";
+    ctx.fillText("請按鍵盤上的數字鍵 [1, 2, 3] 回答", canvas.width / 2, 470);
+    ctx.textAlign = "start";
+}
+
+
+
+// --- 椰子樹繪製工具 ---
+function drawPalmTree(x, y) {
+    // 樹幹
+    ctx.fillStyle = "#8B4513"; // 棕色
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x - 30, y - 70, x - 15, y - 150); // 讓樹幹有點彎曲感
+    ctx.lineTo(x + 15, y - 150);
+    ctx.quadraticCurveTo(x + 15, y - 70, x + 30, y);
+    ctx.fill();
+
+    // 樹葉 (五片綠葉)
+    ctx.fillStyle = "#228B22";
+    for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.ellipse(x - 5, y - 150, 80, 25, (i * Math.PI) / 2.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 椰子 (三顆小果實)
+    ctx.fillStyle = "#5D4037";
+    ctx.beginPath();
+    ctx.arc(x - 5, y - 95, 6, 0, Math.PI * 2);
+    ctx.arc(x + 5, y - 95, 6, 0, Math.PI * 2);
+    ctx.arc(x, y - 88, 6, 0, Math.PI * 2);
+    ctx.fill();
+}
+function initBeachItems(itemType) {
+    beachItems = [];
+    let count = (itemType === "🐚") ? 3 : 8;
+
+    for (let i = 0; i < count; i++) {
+        beachItems.push({
+            x: Math.random() * (canvas.width - 40) + 20,
+            y: canvas.height * 0.75 + Math.random() * (canvas.height * 0.2),
+            type: itemType,
+            collected: false
+        });
+    }
+}
+initBeachItems(); // 遊戲啟動時執行一次
+
+// --- 陽傘繪製工具 ---
+function drawUmbrella(x, y, color) {
+    // 傘柄
+    ctx.strokeStyle = "#CCCCCC";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 100);
+    ctx.stroke();
+
+    // 傘面 (半圓形)
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y - 100, 75, Math.PI, 0); // 畫一個上半圓
+    ctx.fill();
+
+    // 傘面條紋 (讓陽傘更寫實一點)
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 100);
+    ctx.lineTo(x, y - 60);
+    ctx.moveTo(x, y - 100);
+    ctx.lineTo(x - 30, y - 70);
+    ctx.moveTo(x, y - 100);
+    ctx.lineTo(x + 30, y - 70);
+    ctx.stroke();
+}
+
+
+
+
+function updateBottleMission() {
+    // 只有在任務是清理沙灘時才執行
+    if (missionActive !== "clean_beach") return;
+
+    // 1. 碰撞偵測：撿起瓶子
+    beachItems.forEach(item => {
+        if (!item.collected) {
+            let dist = Math.sqrt(Math.pow(player.x - item.x, 2) + Math.pow(player.y - item.y, 2));
+            if (dist < 40) { 
+                item.collected = true;
+            }
+        }
+    });
+
+    // 2. 結算邏輯：檢查是否撿完
+    let remaining = beachItems.filter(i => !i.collected).length;
+    
+    // 確保陣列不是空的且已經撿完
+    if (remaining === 0 && beachItems.length > 0) {
+        // 呼叫統一的結算函數
+        finishBeachMission("🎉 任務達成！沙灘恢復了往日的潔淨。\n獎勵：等級提升 1 LV，獲得 30 金幣！");
+        beachItems = []; // 清空資料夾
+    }
+}
+
+function updateCrabMission() {
+    if (missionActive !== "cheer_crab" || !littleCrab.active) return;
+
+    // 螃蟹移動邏輯
+    littleCrab.x += littleCrab.speed;
+    littleCrab.speed *= 0.98; // 摩擦力，會越來越慢
+
+    // 玩家加油邏輯：按空白鍵加油
+    if (keys[" "]) {
+        let dist = Math.sqrt(Math.pow(player.x - littleCrab.x, 2) + Math.pow(player.y - littleCrab.y, 2));
+        if (dist < 80) {
+            littleCrab.speed = 3.5; // 給牠動力！
+        }
+    }
+
+    // 檢查是否到達終點（媽媽身邊）
+    let distToMom = Math.sqrt(Math.pow(littleCrab.x - momCrab.x, 2) + Math.pow(littleCrab.y - momCrab.y, 2));
+    if (distToMom < 60) {
+        finishBeachMission("🎉 任務達成！小螃蟹平安回到媽媽身邊了。");
+    }
+}
+
+
+function finishBeachMission(msg) {
+    missionActive = false;
+    littleCrab.active = false;
+    momCrab.active = false;
+    player.lv += 1;
+    player.gold += 30;
+    for (let key in keys) keys[key] = false; // 清除按鍵
+    setTimeout(() => alert(msg), 10);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 //press button
@@ -542,7 +979,8 @@ function chooseClass(type)
     document.getElementById("start-menu").style.display = "none";
     blockmove = false;
     alert(`歡迎來到格蘭特王國，${player.type} —— ${player.name}!`);
-     
+
+    saveGame();
     
     // 這裡可以呼叫你的存檔函式
     // saveGame();
@@ -596,6 +1034,7 @@ function drawStoryScene()
 function gameLoop()//update everytime
 {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
     if(Storytelling)
     {
         drawStoryScene(); // 故事最優先
@@ -605,11 +1044,23 @@ function gameLoop()//update everytime
         drawBackground();
         
     }
+    else if(showHall)
+    {
+        drawBackground();
+        drawPlayer();
+        drawHall();
+    }
     else if (showstore)
     {
         drawBackground();
         drawPlayer();
         drawStore();
+    }
+    else if(quizActive)
+    {
+        drawBackground();
+        drawPlayer();
+        drawQuiz();
     }
     else if (blockmove && typeof battleplayer !== "undefined" && battleplayer !== null)
     {
@@ -619,7 +1070,20 @@ function gameLoop()//update everytime
     else
     {
         updatePlayer();
-        drawBackground();
+        // --- 核心場景渲染 ---
+        if (scene === "王都") {
+
+            drawBackground();
+        } else if (scene === "森林") {
+            drawForest();
+        } else if (scene === "沙灘") {
+            drawBeach();
+            drawBeachDecorations(); // 我們等下來寫這個裝飾函式
+            drawPlayer();
+            
+            updateBottleMission(); 
+            updateCrabMission();
+        }
         drawPlayer();
     
     
@@ -637,6 +1101,12 @@ function gameLoop()//update everytime
 
     
     requestAnimationFrame(gameLoop);
+
+    if (typeof showSaveTip !== "undefined" && showSaveTip) {
+        ctx.fillStyle = "rgba(0, 255, 0, 0.8)"; // 亮綠色
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("💾 系統：進度已儲存...", 20, canvas.height - 20);
+    }
 }
 gameLoop();
 
