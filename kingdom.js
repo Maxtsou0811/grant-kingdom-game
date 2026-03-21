@@ -512,7 +512,7 @@ canvas.addEventListener("click",(e)=>
                 player.gold -= 30;
                 player.inventory.potion += 1;
                 alert("購買成功！獲得 1 瓶治療藥水。");
-                saveGame();
+                
             } else 
             {
             alert("❌金幣不足！你需要 30 金幣。");
@@ -525,7 +525,7 @@ canvas.addEventListener("click",(e)=>
                 player.gold-=100;
                 player.inventory.sword += 1;
                 alert("⚔️ 購買成功！獲得 1 把【血岩古刃】。");
-                saveGame();
+                
             }
             else
             {
